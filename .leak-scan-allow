@@ -1,0 +1,4 @@
+# RFC 2606 .invalid mailbox used as GDPR erasure sentinel, not a person
+src/lib/pseudonymise.ts:erased.invalid
+# Unit tests assert the sentinel mailbox shape
+src/lib/__tests__/erasure.unit.spec.ts:erased.invalid
