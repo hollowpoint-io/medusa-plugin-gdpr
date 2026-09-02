@@ -1,6 +1,6 @@
 import { Migration } from "@medusajs/framework/mikro-orm/migrations"
 
-export class Migration20260902120200 extends Migration {
+export class Migration20260902122200 extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table if not exists "gdpr_request" ("id" text not null, "type" text check ("type" in ('export', 'erasure')) not null, "status" text check ("status" in ('previewed', 'completed', 'applied', 'failed')) not null, "subject_email" text not null, "subject_customer_id" text null, "requested_by" text null, "preview" jsonb null, "result" jsonb null, "completed_at" timestamptz null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), "deleted_at" timestamptz null, constraint "gdpr_request_pkey" primary key ("id"));`,
