@@ -1,34 +1,57 @@
-# @hollowpoint-io/medusa-plugin-gdpr
+# @hollowpoint/medusa-plugin-gdpr
 
-Subject-access export and identifier erasure for Medusa v2. Erasure
-pseudonymises personal fields and retains financial records.
+UK/EU GDPR **Art. 15 Subject Access Request (SAR) export** and **Art. 17 Right to Erasure** (pseudonymise PII while retaining financial & statutory order totals) for [Medusa](https://medusajs.com) v2.
 
-Authored by Billy Mahmood. Maintained by Hollowpoint. MIT licensed.
+Authored by Billy Mahmood. Maintained by [Hollowpoint](https://hollowpoint.io). MIT licensed.
 
-## Distribution
+## Install
 
-Private Hollowpoint source. Manifest has `private: true` and a failing
-`prepublishOnly` guard.
+```bash
+npm install @hollowpoint/medusa-plugin-gdpr
+```
 
-    npm ci
-    npm run leak-scan
-    npm run lint
-    npm test
-    npm run build
-    npm pack --ignore-scripts
+```ts
+// medusa-config.ts
+module.exports = defineConfig({
+  plugins: [
+    "@hollowpoint/medusa-plugin-gdpr",
+  ],
+})
+```
 
-Register:
+Then run migrations:
 
-    plugins: [
-      "@hollowpoint-io/medusa-plugin-gdpr",
-    ]
+```bash
+npx medusa db:migrate
+```
 
-Then `npx medusa db:migrate`.
+Built and tested against Medusa `>=2.17 <3`.
 
 ## What you get
 
-- POST `/admin/gdpr` with `{ type: "export" | "erasure", email }`
-- GET `/admin/gdpr` and GET `/admin/gdpr/:id`
-- POST `/admin/gdpr/:id/apply` with `{ confirmEmail }` — typed email match required
-- Admin GDPR page
-- Optional hooks for legacy orders and analytics events
+- **Two-phase preview & apply** — create a GDPR request (`export` or `erasure`), inspect matched row counts across every surface, then apply only with explicit typed email confirmation (`confirmEmail`)
+- **Audit trail** — every request, preview, and apply result is persisted in `gdpr_request`
+- **Comprehensive PII coverage** — pseudonymises `customer`, `customer_address`, `order`, `order_address`, open & completed `cart` + `cart_address`, and `provider_identity` (`entity_id` + `user_metadata`), while retaining order totals, dates, line items, and `country_code` for statutory tax/accounting obligations
+- **Pluggable hooks** — optional extension hooks for legacy order archives and analytics event stores
+- **Native Admin page (`GDPR`)** — run SAR exports and preview/apply erasures directly in Medusa Admin
+
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/gdpr` | List GDPR requests |
+| `POST` | `/admin/gdpr` | Create preview request (`{ type: "export" \| "erasure", email }`) |
+| `GET` | `/admin/gdpr/:id` | Retrieve request preview / result |
+| `POST` | `/admin/gdpr/:id/apply` | Execute erasure (`{ confirmEmail }` required) |
+
+## Develop
+
+```bash
+npm install
+npm run leak-scan
+npm run lint
+npm test
+npm run build
+```
+
+Need UK/EU compliance & Medusa v2 engineering? [Hollowpoint](https://hollowpoint.io) builds Medusa storefronts and migrations.

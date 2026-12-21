@@ -9,6 +9,7 @@ export type ErasureSurfaceKey =
   | "order_address"
   | "cart"
   | "cart_address"
+  | "auth_identity"
   | "legacy_order"
   | "legacy_order_line"
   | "analytics_event"
@@ -69,6 +70,12 @@ export const ERASURE_SURFACES: ErasureSurfaceDef[] = [
     surface: "cart_address",
     action: "pseudonymise",
     fields: ADDRESS_FIELDS,
+  },
+  {
+    key: "auth_identity",
+    surface: "auth_identity",
+    action: "pseudonymise",
+    fields: ["entity_id", "user_metadata"],
   },
   {
     key: "legacy_order",

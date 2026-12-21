@@ -14,6 +14,7 @@ import {
 } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { sdk } from "../../lib/sdk"
 
 type ErasureAction = "pseudonymise" | "delete" | "retain"
@@ -83,10 +84,11 @@ const GdprPage = () => {
   const [activeRequest, setActiveRequest] = useState<GdprRequest | null>(null)
   const [applyOpen, setApplyOpen] = useState(false)
   const [confirmEmail, setConfirmEmail] = useState("")
+  const [offset, setOffset] = useState(0)
 
-  const { data, isLoading } = useQuery<RequestsResponse>({
-    queryKey: ["gdpr-requests"],
-    queryFn: () => sdk.client.fetch("/admin/gdpr?limit=50"),
+  const { data, isLoading, isError, error, refetch } = useQuery<RequestsResponse>({
+    queryKey: ["gdpr-requests", offset],
+    queryFn: () => sdk.client.fetch("/admin/gdpr", { query: { limit: 50, offset } }),
   })
   const requests = data?.requests ?? []
 
@@ -149,12 +151,14 @@ const GdprPage = () => {
   return (
     <Container className="p-0">
       <div className="px-6 py-4">
-        <Heading level="h1">GDPR / Data subject requests</Heading>
+        <Heading level="h1">Customer data requests</Heading>
         <Text size="small" className="text-ui-fg-subtle">
-          Export a subject access bundle, or preview an erasure. Erasure
+          Use this only when a customer requests a copy of their personal data or eligible deletion.
+          Verify their identity and review what can be retained before acting. Erasure
           pseudonymises identifiers and retains financial records. Apply
           requires typing the subject email exactly.
         </Text>
+        <Button asChild size="small" variant="secondary"><Link to="/customers">Back to Customers</Link></Button>
       </div>
 
       <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-end">
@@ -189,6 +193,23 @@ const GdprPage = () => {
           </Button>
         </div>
       </div>
+
+      {activeRequest?.type === "export" && activeRequest.status === "completed" && activeRequest.result && (
+        <div className="flex flex-col gap-3 border-t px-6 py-4">
+          <Text size="small" weight="plus">Export ready for {activeRequest.subject_email}</Text>
+          <Text size="small" className="text-ui-fg-subtle">Download the existing request's JSON bundle. It contains personal data: share securely with the verified requester. Other external services may require a separate review.</Text>
+          <Button size="small" variant="secondary" onClick={() => {
+            const downloadUrl = URL.createObjectURL(new Blob([JSON.stringify(activeRequest.result, null, 2)], { type: "application/json" }))
+            const anchor = document.createElement("a")
+            anchor.href = downloadUrl
+            anchor.download = `customer-data-${activeRequest.id}.json`
+            document.body.appendChild(anchor)
+            anchor.click()
+            anchor.remove()
+            setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
+          }}>Download data bundle</Button>
+        </div>
+      )}
 
       {activePreview && (
         <div className="border-t px-6 py-4">
@@ -235,7 +256,7 @@ const GdprPage = () => {
             <Table.Row
               key={request.id}
               className="cursor-pointer"
-              onClick={() => setActiveRequest(request)}
+              onClick={() => { setActiveRequest(request); setApplyOpen(false); setConfirmEmail("") }}
             >
               <Table.Cell>{request.subject_email}</Table.Cell>
               <Table.Cell>{request.type}</Table.Cell>
@@ -246,11 +267,18 @@ const GdprPage = () => {
           ))}
         </Table.Body>
       </Table>
-      {!isLoading && !requests.length && (
+      {isLoading && <Text size="small" className="px-6 py-4">Loading customer requests…</Text>}
+      {isError && <div className="px-6 py-4"><Text size="small" className="text-ui-fg-error">{error instanceof Error ? error.message : "Could not load customer requests."}</Text><Button size="small" variant="secondary" onClick={() => void refetch()}>Retry</Button></div>}
+      {!isLoading && !isError && !requests.length && (
         <Text size="small" className="px-6 py-4 text-ui-fg-subtle">
           No requests yet.
         </Text>
       )}
+      <div className="flex items-center gap-3 px-6 py-4">
+        <Text size="small">{data?.count ?? 0} requests</Text>
+        <Button size="small" variant="secondary" disabled={!offset || isLoading} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous</Button>
+        <Button size="small" variant="secondary" disabled={isLoading || offset + 50 >= (data?.count ?? 0)} onClick={() => setOffset(offset + 50)}>Next</Button>
+      </div>
 
       <Drawer open={applyOpen} onOpenChange={setApplyOpen}>
         <Drawer.Content>
@@ -284,7 +312,7 @@ const GdprPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "GDPR",
+  label: "Customer data requests",
   icon: ShieldCheck,
 })
 

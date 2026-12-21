@@ -136,7 +136,6 @@ async function gatherSubjectRows(knex: any, subject: ResolvedSubject) {
       this.orWhereRaw("lower(email) = ?", [subjectEmail])
     })
     .whereNull("deleted_at")
-    .whereNull("completed_at")
 
   const cartAddressIds = uniqueIds(
     cartRows.flatMap((r) => [r.shipping_address_id, r.billing_address_id]),
@@ -149,6 +148,18 @@ async function gatherSubjectRows(knex: any, subject: ResolvedSubject) {
     true,
   )
 
+  let authIdentityRows: Row[] = []
+  try {
+    const hasProviderTable = await knex.schema.hasTable("provider_identity")
+    if (hasProviderTable) {
+      authIdentityRows = await knex("provider_identity")
+        .select("id", "entity_id")
+        .whereRaw("lower(entity_id) = ?", [subjectEmail])
+    }
+  } catch {
+    authIdentityRows = []
+  }
+
   return {
     customerRows,
     customerAddressRows,
@@ -156,6 +167,7 @@ async function gatherSubjectRows(knex: any, subject: ResolvedSubject) {
     orderAddressRows,
     cartRows,
     cartAddressRows,
+    authIdentityRows,
   }
 }
 
@@ -200,6 +212,10 @@ export async function countErasureMatches(
     cart_address: wouldChangeCount(
       rows.cartAddressRows.length,
       rows.cartAddressRows.filter(isAddressAlreadyRedacted).length,
+    ),
+    auth_identity: wouldChangeCount(
+      rows.authIdentityRows.length,
+      rows.authIdentityRows.filter((r) => isRedactedEmail(r.entity_id)).length,
     ),
     legacy_order: wouldChangeCount(
       legacyPreview.orderCount,
@@ -313,6 +329,20 @@ export async function applyErasure(
       .update({
         ...redactedAddressFields(),
         metadata: knex.raw(METADATA_PII_STRIP_SQL),
+        updated_at: knex.fn.now(),
+      })
+  })
+
+  await runSurface("auth_identity", updates, errors, async () => {
+    const ids = rows.authIdentityRows
+      .filter((r) => !isRedactedEmail(r.entity_id))
+      .map((r) => r.id as string)
+    if (!ids.length) return 0
+    return knex("provider_identity")
+      .whereIn("id", ids)
+      .update({
+        entity_id: targetEmail,
+        user_metadata: {},
         updated_at: knex.fn.now(),
       })
   })
